@@ -17,6 +17,19 @@ All notable changes to Loophalt (formerly Loophole) are documented here.
   pairs pinned); `scan --rules` lists LIB001 with `py,php,js`;
   `CACHE_VERSION` 167.
 
+- **COOKIE001 ported to Go (fixes #77)** — an `http.Cookie{...}`
+  literal (including `&http.Cookie{...}` inside `http.SetCookie`)
+  with no `HttpOnly` field now fires COOKIE001 (medium, CWE-1004),
+  as do `HttpOnly: false` and `.HttpOnly = false` assignments.
+  Multi-line literals are collected until their braces balance, so
+  `HttpOnly: true` on a following line stays silent; a literal
+  bound to a variable is judged by the last `.HttpOnly` assignment
+  before it is sent, never reported twice. Only HttpOnly is judged
+  for Go — a missing Secure/SameSite does not fire, so
+  `HttpOnly: true` is clean. Go fixtures extended and covered by
+  selftest (426 of 439 supported pairs pinned); `scan --rules`
+  lists COOKIE001 with `js,py,php,rb,rs,go`; `CACHE_VERSION` 192.
+
 - **DBG001 ported to Rust (fixes #930)** — the std `dbg!(...)`
   macro (also `dbg! { ... }` / `dbg![...]` and `std::dbg!(...)` /
   `core::dbg!(...)`) left in shipped `.rs` code now fires DBG001
