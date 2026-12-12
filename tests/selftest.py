@@ -352,7 +352,7 @@ EXPECTED = {
                    "SSRF001", "PATH001", "PATH002",
                    "CRY001", "CRY002", "SEC003", "SEC004", "REDIR001", "EVAL001", "JWT001",
                    "DBG001", "PPROF001", "REDOS002", "CSRF001", "CRY006", "DOS001", "TMO001",
-                   "ZIP001", "NOSQL001", "CLEAR001", "EXC001", "CRY007", "MASS001", "PLG001", "DISP001", "CRY008", "CRY009", "CRY010", "CRY011"},
+                   "ZIP001", "NOSQL001", "CLEAR001", "EXC001", "CRY007", "MASS001", "PLG001", "DISP001", "CRY008", "CRY009", "CRY010", "CRY011", "COOKIE001"},
     "go_bare_listen.go": {"HDR001", "SEC002", "TMO001"},
     "php_vuln.php": {"CRY007", "SEC006", "SEC001", "SEC002", "SEC005", "SQLI004", "XSS004", "CMD004", "EVAL001", "EVAL003", "EVAL009",
                      "CRY001", "CRY002", "SSRF001", "TLS001", "PATH001",
@@ -436,7 +436,7 @@ PINNED_MATRIX = {
     ("CLEAR001", "py"), ("CLEAR001", "rb"), ("CLEAR001", "cs"), ("CLEAR001", "rs"), ("CMD001", "js"), ("CMD002", "py"),
     ("CMD003", "go"), ("CMD004", "php"), ("CMD005", "rb"), ("CMD006", "cs"),
     ("CMD007", "rs"), ("CMD008", "rb"), ("CMP001", "go"), ("CMP001", "js"), ("CMP001", "php"),
-    ("CMP001", "py"), ("CMP001", "rb"), ("CMP001", "cs"), ("COOKIE001", "js"), ("COOKIE001", "php"), ("COOKIE001", "py"), ("COOKIE001", "rb"), ("COOKIE001", "rs"),
+    ("CMP001", "py"), ("CMP001", "rb"), ("CMP001", "cs"), ("COOKIE001", "js"), ("COOKIE001", "php"), ("COOKIE001", "py"), ("COOKIE001", "rb"), ("COOKIE001", "rs"), ("COOKIE001", "go"),
     ("CORS001", "go"), ("CORS001", "js"), ("CORS001", "php"), ("CORS001", "py"),
     ("CORS001", "rs"),
     ("CORS002", "go"), ("CORS002", "js"), ("CORS002", "php"), ("CORS002", "py"),
@@ -13720,15 +13720,17 @@ class TestCache(unittest.TestCase):
         was ported to Rust (issue #838), and to 164 when SEC007 was
         ported to C# (issue #779), and to 167 when LIB001 was
         ported to JavaScript (issue #970; version assigned by
-        the maintainer for this PR), and to 181 when ERR001 was
-        ported to C# (issue #709), and to 186 for the post-quantum
-        CRY008-CRY011 rules, and to 189 when PATH003 was
-        ported to PHP (issue #966); the version-3
+        the maintainer for that PR), and to 181 when ERR001 was
+        ported to C# (issue #709), and to 186 when the post-quantum
+        CRY008-CRY011 rules landed, and to 189 when PATH003 was
+        ported to PHP (issue #966), and to 192 when COOKIE001 was
+        ported to Go (issue #77; version reserved by the maintainer
+        for this PR); the version-3
         rejection behaviour is unchanged."""
         sys.path.insert(0, ROOT)
         import loophalt
-        self.assertEqual(loophalt.CACHE_VERSION, 189,
-                         "CACHE_VERSION must be 189 after the PATH003 PHP port (issue #966) landed on top of the post-quantum CRY008-CRY011 rules landed on top of the ERR001 C# port (issue #709) landed on top of the LIB001 JS port (issue #970) landed on top of the SEC007 C# port (issue #779) landed on top of the LOG001 Rust port (issue #838) landed on top of the CRY003 Rust port (issue #696) landed on top of the DBG001 Rust port (issue #930) landed on top of the LIB001 PHP port (issue #924) landed on top of the TMO001 JS port (issue #857) landed on top of the SSTI001 C# port (issue #705) landed on top of the CORS002 C# port (issue #781) landed on top of the LIB002 Rust rule (issue #859) landed on top of Python taint learned function scope (issue #389) landed on top of the SES001 Python port (issue #927) landed on top of the SSH001 C# port (issue #711) landed on top of the DOS001 JavaScript port (issue #917) landed on top of the DOS001 C# port (issue #920) landed on top of the PATH003 JavaScript port (issue #923) landed on top of HDR002's Ruby gate widened to ActionController::API (issue #854 follow-up) landed on top of the XSS005 PHP/Blade port (issue #913) landed on top of the DOS001 Python port (issue #916) landed on top of the HDR002 Ruby port (issue #854) landed on top of the MASS001 Rust port (issue #915) landed on top of the XSS005 C# port (issue #848) landed on top of the DISP001 C# port (issue #846) landed on top of the CLEAR001 Rust port (issue #840) landed on top of the ASSERT001 C# port (issue #851) landed on top of the CRY005 Rust port (issue #835) landed on top of the SQLI scalar-cast fix (issue #903) landed on top of DESER004 learned the other unsafe .NET deserializers (issue #505) landed on top of the DESER001 C# port (issue #842) landed on top of the CRY007 Ruby port (issue #712) landed on top of the HDR002 PHP port "
+        self.assertEqual(loophalt.CACHE_VERSION, 192,
+                         "CACHE_VERSION must be 192 after the COOKIE001 Go port (issue #77) landed on top of the PATH003 PHP port (issue #966) landed on top of the post-quantum CRY008-CRY011 rules landed on top of the ERR001 C# port (issue #709) landed on top of the LIB001 JS port (issue #970) landed on top of the SEC007 C# port (issue #779) landed on top of the LOG001 Rust port (issue #838) landed on top of the CRY003 Rust port (issue #696) landed on top of the DBG001 Rust port (issue #930) landed on top of the LIB001 PHP port (issue #924) landed on top of the TMO001 JS port (issue #857) landed on top of the SSTI001 C# port (issue #705) landed on top of the CORS002 C# port (issue #781) landed on top of the LIB002 Rust rule (issue #859) landed on top of Python taint learned function scope (issue #389) landed on top of the SES001 Python port (issue #927) landed on top of the SSH001 C# port (issue #711) landed on top of the DOS001 JavaScript port (issue #917) landed on top of the DOS001 C# port (issue #920) landed on top of the PATH003 JavaScript port (issue #923) landed on top of HDR002's Ruby gate widened to ActionController::API (issue #854 follow-up) landed on top of the XSS005 PHP/Blade port (issue #913) landed on top of the DOS001 Python port (issue #916) landed on top of the HDR002 Ruby port (issue #854) landed on top of the MASS001 Rust port (issue #915) landed on top of the XSS005 C# port (issue #848) landed on top of the DISP001 C# port (issue #846) landed on top of the CLEAR001 Rust port (issue #840) landed on top of the ASSERT001 C# port (issue #851) landed on top of the CRY005 Rust port (issue #835) landed on top of the SQLI scalar-cast fix (issue #903) landed on top of DESER004 learned the other unsafe .NET deserializers (issue #505) landed on top of the DESER001 C# port (issue #842) landed on top of the CRY007 Ruby port (issue #712) landed on top of the HDR002 PHP port "
                          "(issue #853) landed on top of the XSS005 Ruby port "
                          "(issue #847) landed on top of the SES001 addition "
                          "(issue #720) landed on top of the PERM001 C# port "                         "(issue #839) landed on top of the XPATH001 Rust port "
@@ -18422,6 +18424,89 @@ class TestCookie001Rust(unittest.TestCase):
             'let _r = Response::builder().header("Set-Cookie", "session=abc; HttpOnly; Secure; SameSite=Lax");\n'
         )
         self.assertEqual(self._scan_rs(clean), [])
+
+
+class TestCookie001Go(unittest.TestCase):
+    """Issue #77: COOKIE001 Go http.Cookie / http.SetCookie without HttpOnly."""
+
+    def _scan_go(self, src):
+        sys.path.insert(0, ROOT)
+        import loophalt
+        with tempfile.NamedTemporaryFile(
+                suffix=".go", mode="w", delete=False) as tmp:
+            tmp.write(src)
+            path = tmp.name
+        try:
+            return [f for f in loophalt.scan_file(path)
+                    if f.rule_id == "COOKIE001"]
+        finally:
+            os.unlink(path)
+
+    def test_bare_and_explicit_off_flag_medium(self):
+        cases = [
+            # Bare literal inside SetCookie: flagged once, at the literal.
+            ('package main\n'
+             'import "net/http"\n'
+             'func h(w http.ResponseWriter) {\n'
+             '\thttp.SetCookie(w, &http.Cookie{Name: "session", Value: "abc"})\n'
+             '}\n'),
+            # HttpOnly explicitly off.
+            ('package main\n'
+             'import "net/http"\n'
+             'func h(w http.ResponseWriter) {\n'
+             '\thttp.SetCookie(w, &http.Cookie{Name: "session", Value: "abc", HttpOnly: false})\n'
+             '}\n'),
+            # Multi-line literal with no HttpOnly field.
+            ('package main\n'
+             'import "net/http"\n'
+             'func h(w http.ResponseWriter) {\n'
+             '\thttp.SetCookie(w, &http.Cookie{\n'
+             '\t\tName:   "session",\n'
+             '\t\tValue:  "abc",\n'
+             '\t\tSecure: true,\n'
+             '\t})\n'
+             '}\n'),
+            # .HttpOnly = false assignment.
+            ('package main\n'
+             'import "net/http"\n'
+             'func h(w http.ResponseWriter) {\n'
+             '\tc := &http.Cookie{Name: "session", Value: "abc", HttpOnly: true}\n'
+             '\tc.HttpOnly = false\n'
+             '\thttp.SetCookie(w, c)\n'
+             '}\n'),
+            # Zero-value cookie sent with no HttpOnly assignment.
+            ('package main\n'
+             'import "net/http"\n'
+             'func h(w http.ResponseWriter) {\n'
+             '\tvar c http.Cookie\n'
+             '\tc.Name = "session"\n'
+             '\thttp.SetCookie(w, &c)\n'
+             '}\n'),
+        ]
+        for src in cases:
+            hits = self._scan_go(src)
+            self.assertEqual(len(hits), 1, f"expected 1 COOKIE001 for:\n{src}")
+            self.assertEqual(hits[0].severity, "medium")
+            self.assertEqual(hits[0].cwe, "CWE-1004")
+
+    def test_httponly_true_and_comments_stay_silent(self):
+        clean = (
+            'package main\n'
+            'import "net/http"\n'
+            '// http.SetCookie(w, &http.Cookie{Name: "session", Value: "abc"})\n'
+            'func h(w http.ResponseWriter) {\n'
+            '\thttp.SetCookie(w, &http.Cookie{Name: "session", Value: "abc", HttpOnly: true})\n'
+            '\thttp.SetCookie(w, &http.Cookie{\n'
+            '\t\tName:     "session",\n'
+            '\t\tValue:    "abc",\n'
+            '\t\tHttpOnly: true,\n'
+            '\t})\n'
+            '\tc := &http.Cookie{Name: "session", Value: "abc"}\n'
+            '\tc.HttpOnly = true\n'
+            '\thttp.SetCookie(w, c)\n'
+            '}\n'
+        )
+        self.assertEqual(self._scan_go(clean), [])
 
 
 class TestRedir001Cs(unittest.TestCase):

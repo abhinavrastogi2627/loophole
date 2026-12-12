@@ -431,6 +431,11 @@ CACHE_VERSION = 186
 # with file_put_contents/fopen/fwrite are now reported and caches
 # need rescanning.
 CACHE_VERSION = 189
+# v192: COOKIE001 now checks Go files (issue #77), so previously
+# silent http.Cookie literals without HttpOnly (and .HttpOnly = false
+# assignments) are now reported and caches need rescanning.
+# Version 192 was assigned for this PR by the maintainer (172 was below main's 181).
+CACHE_VERSION = 192
 
 # Home of the rule docs: the README rules table carries one named anchor
 # per rule (<a name="rule-sec001">), so every rule links to its own row.
@@ -17193,7 +17198,9 @@ _COOKIE_FIX = ("Set HttpOnly, Secure and SameSite on session cookies: "
                "['httponly' => true, 'secure' => true, "
                "'samesite' => 'Lax']) / Rails cookies[...] = "
                "{ value:, httponly: true, secure: true, "
-               "same_site: :lax }.")
+               "same_site: :lax } / http.SetCookie(w, &http.Cookie{"
+               "..., HttpOnly: true, Secure: true, "
+               "SameSite: http.SameSiteLaxMode}).")
 _COOKIE_SAMESITE_WHY = ("Without a SameSite flag the cookie is sent on "
                         "cross-site requests, so a CSRF attack can ride "
                         "the victim's session; SameSite=None additionally "
@@ -17205,6 +17212,157 @@ def rule_COOKIE001(ctx):
     """Cookies set without HttpOnly / Secure / SameSite (explicit off,
     or not mentioned)."""
     out = []
+    if ctx.lang == "go":
+        # Go (issue #77): an http.Cookie literal with no HttpOnly
+        # field, or HttpOnly: false, is readable from JavaScript.
+        # The literal is collected across lines until its braces
+        # balance (capped at 15 lines), so HttpOnly on a following
+        # line of a multi-line literal stays silent. A literal
+        # inside http.SetCookie(...) is judged once, at the literal;
+        # SetCookie itself is not a second trigger. Only HttpOnly is
+        # judged here — a missing Secure/SameSite does not fire for
+        # Go, so HttpOnly: true is clean. A .HttpOnly = false
+        # assignment fires on its own line; when the literal is bound
+        # to a variable, an assignment to that variable before it is
+        # sent with SetCookie decides instead of the literal, so
+        # `c := &http.Cookie{...}; c.HttpOnly = true` stays silent
+        # and the pair is never reported twice.
+        blanked = _go_blank_multiline("\n".join(ctx.lines))
+        go_code = [_strip_strings(_code_line(line, "go"))
+                   for line in blanked.split("\n")]
+        alias = "http"
+        am = _TMO_IMPORT_ALIAS.search(blanked)
+        if am:
+            alias = am.group(1)
+        quals = sorted({"http", alias})
+        lit_pat = re.compile(
+            r"&?\s*\b(?:" + "|".join(re.escape(q) for q in quals) +
+            r")\s*\.\s*Cookie\s*\{")
+        if re.search(r'(?m)^\s*(?:import\s+)?\.\s*"net/http"', blanked):
+            lit_pat = re.compile(
+                lit_pat.pattern + r"|(?<![\w.])Cookie\s*\{")
+        assign_pat = re.compile(
+            r"\b(\w+)\s*\.\s*HttpOnly\s*=(?!=)\s*([^\s;,}]+)")
+        setcookie_pat = re.compile(
+            r"\b(?:" + "|".join(re.escape(q) for q in quals) +
+            r")\s*\.\s*SetCookie\s*\(")
+        assignments = []  # (line, var, value, col)
+        for j, code in enumerate(go_code, 1):
+            for m in assign_pat.finditer(code):
+                assignments.append((j, m.group(1), m.group(2), m.start()))
+        consumed = set()  # assignment indexes judged via their literal
+        for i, code in enumerate(go_code, 1):
+            for m in lit_pat.finditer(code):
+                # Collect the literal body from its opening brace
+                # until the braces balance, at most 15 lines.
+                depth = 0
+                parts = []
+                closed = False
+                for j in range(i - 1, min(len(go_code), i + 14)):
+                    seg = go_code[j][m.end() - 1:] if j == i - 1 \
+                        else go_code[j]
+                    for ch in seg:
+                        parts.append(ch)
+                        if ch == "{":
+                            depth += 1
+                        elif ch == "}":
+                            depth -= 1
+                            if depth == 0:
+                                closed = True
+                                break
+                    if closed:
+                        break
+                    parts.append("\n")
+                inner = "".join(parts)
+                if closed:
+                    inner = inner[1:-1]
+                else:
+                    inner = inner[1:]
+                top = _tmo_top_level(inner)
+                # Variable this literal is bound to, if any:
+                # `c := &http.Cookie{...}` / `var c = http.Cookie{...}`.
+                vm = re.search(r"(\w+)\s*(?::=|=)\s*&?\s*$",
+                               code[:m.start()])
+                var = vm.group(1) if vm else None
+                if var:
+                    # Assignments to the variable before it is sent
+                    # (the first SetCookie naming it) override the
+                    # literal's own field; the last one decides.
+                    send_line = None
+                    for k in range(i, len(go_code)):
+                        if setcookie_pat.search(go_code[k]) and \
+                                re.search(r"\b" + re.escape(var) + r"\b",
+                                          go_code[k]):
+                            send_line = k + 1
+                            break
+                    later = [(n, a) for n, a in enumerate(assignments)
+                             if a[1] == var and
+                             (a[0], a[3]) > (i, m.end()) and
+                             (send_line is None or a[0] < send_line)]
+                    if later:
+                        last = later[-1][1]
+                        consumed.update(n for n, _a in later)
+                        if last[2] == "false":
+                            out.append(ctx.hit(
+                                "COOKIE001", "medium",
+                                "Cookie HttpOnly explicitly off",
+                                last[0], _COOKIE_WHY, _COOKIE_FIX,
+                                cwe="CWE-1004"))
+                        continue
+                if re.search(r"\bHttpOnly\s*:\s*false\b", top):
+                    out.append(ctx.hit(
+                        "COOKIE001", "medium",
+                        "Cookie HttpOnly explicitly off", i,
+                        _COOKIE_WHY, _COOKIE_FIX, cwe="CWE-1004"))
+                elif not re.search(r"\bHttpOnly\s*:", top):
+                    out.append(ctx.hit(
+                        "COOKIE001", "medium",
+                        "Cookie set without HttpOnly flag", i,
+                        _COOKIE_WHY + " (Heuristic: flags configured "
+                        "elsewhere are not seen by this check.)",
+                        _COOKIE_FIX, cwe="CWE-1004"))
+        # A zero-value declaration (var c http.Cookie) has no literal
+        # to judge: it fires at the declaration only when the file
+        # actually sends it with SetCookie and no assignment before
+        # the send turns HttpOnly on. A .HttpOnly = false before the
+        # send is left to the assignment loop below.
+        var_decl_pat = re.compile(
+            r"\bvar\s+(\w+)\s+\*?\s*(?:" +
+            "|".join(re.escape(q) for q in quals) +
+            r")\s*\.\s*Cookie\b(?!\s*=)")
+        for i, code in enumerate(go_code, 1):
+            vm = var_decl_pat.search(code)
+            if not vm:
+                continue
+            var = vm.group(1)
+            send_line = None
+            for k in range(i, len(go_code)):
+                if setcookie_pat.search(go_code[k]) and \
+                        re.search(r"\b" + re.escape(var) + r"\b",
+                                  go_code[k]):
+                    send_line = k + 1
+                    break
+            if send_line is None:
+                continue
+            later = [a for a in assignments
+                     if a[1] == var and a[0] > i and a[0] < send_line]
+            if later and later[-1][2] == "false":
+                continue  # assignment loop reports the explicit off
+            if not later:
+                out.append(ctx.hit(
+                    "COOKIE001", "medium",
+                    "Cookie set without HttpOnly flag", i,
+                    _COOKIE_WHY + " (Heuristic: flags configured "
+                    "elsewhere are not seen by this check.)",
+                    _COOKIE_FIX, cwe="CWE-1004"))
+        for n, (line_no, _var, value, _col) in enumerate(assignments):
+            if value == "false" and n not in consumed:
+                out.append(ctx.hit(
+                    "COOKIE001", "medium",
+                    "Cookie HttpOnly explicitly off", line_no,
+                    _COOKIE_WHY, _COOKIE_FIX, cwe="CWE-1004"))
+        out.sort(key=lambda f: f.line)
+        return out
     if ctx.lang == "rs":
         rs_code = [_code_line(l, "rs") for l in ctx.lines]
         for i, code in enumerate(rs_code, 1):
@@ -22257,7 +22415,7 @@ RULES = [
     ("HDR001", ("js", "py", "go", "php", "cs", "rs"), rule_HDR001),
     ("HDR002", ("js", "py", "go", "php", "rb"), rule_HDR002),
     ("SSTI001", ("js", "py", "go", "php", "rb", "rs", "cs"), rule_SSTI001),
-    ("COOKIE001", ("js", "py", "php", "rb", "rs"), rule_COOKIE001),
+    ("COOKIE001", ("js", "py", "php", "rb", "rs", "go"), rule_COOKIE001),
     ("RAND004", ("php",), rule_RAND004),
     ("RAND005", ("rb",), rule_RAND005),
     ("TLS003", ("js", "py", "php", "rb", "rs"), rule_TLS003),
